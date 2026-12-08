@@ -279,3 +279,26 @@ body { background: #ffffff; }
 .qr-ylaotsikko, .pikku-nimi, .arvo-nimi { font-weight: 700; }
 .merkki-otsikko { white-space: nowrap; font-size: 15px; }
 .kortti.offline { opacity: .72; }
+
+/* ---------- Tiivis kortti: koko näkymä mahtuu puhelimen näytölle ---------- */
+.kortit { gap: 10px; }
+.kortti { gap: 8px; padding: 12px 14px 12px; }
+.kortti .kuvake { width: 36px; height: 36px; border-radius: 10px; }
+.kortti .kuvake svg { width: 20px; height: 20px; }
+.kortti-yla { gap: 10px; }
+.kortti-nimi h2 { font-size: 16px; }
+.kortti-nimi p { font-size: 12px; }
+.kortti-keski { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.kortti .paa-arvo { font-size: 34px; }
+.kortti .paa-arvo .yksikko { font-size: 16px; }
+.kortti .paa-arvo.tila { font-size: 26px; gap: 10px; }
+.kortti .tilapiste { width: 10px; height: 10px; }
+.kortti-tiedot { display: flex; align-items: center; gap: 10px; color: var(--hento); font-size: 13px; }
+.nuoli { width: 20px; height: 20px; fill: none; stroke: var(--punainen); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.kortti-rivi { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.kortti .paa-nimi { margin: 0; font-size: 12px; }
+.lisa-arvot { display: inline-flex; align-items: baseline; gap: 6px; font-size: 14px; color: var(--harmaa6); white-space: nowrap; }
+.lisa-arvot b { color: #fff; font-size: 15px; }
+.lisa-arvo.taso-1 b, .lisa-arvo.taso-2 b { color: var(--punainen); }
+.lisa-arvot .piste { color: var(--hento); }
+.valitsin { grid-template-columns: repeat(4, 1fr); }

@@ -25,7 +25,9 @@ const Apu = {
     return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   },
   aikaaSitten(s) {
-    if (s < 60) return 'juuri nyt';
+    s = Math.max(0, Math.floor(s));
+    if (s < 5) return 'juuri nyt';
+    if (s < 60) return `${s} s sitten`;
     if (s < 3600) return `${Math.floor(s / 60)} min sitten`;
     if (s < 86400) return `${Math.floor(s / 3600)} h sitten`;
     return `${Math.floor(s / 86400)} vrk sitten`;
@@ -77,9 +79,18 @@ const Apu = {
 const Etusivu = {
   edelliset: {},
   ensimmainen: true,
+  kelloero: 0,
+
+  nyt() { return Date.now() / 1000 + this.kelloero; },
 
   kaynnista() {
     this.hae();
+    // Aikaleimat päivittyvät sekunnin välein ("40 s sitten")
+    setInterval(() => {
+      document.querySelectorAll('[data-ts]').forEach(el => {
+        el.textContent = (el.dataset.etuliite || '') + Apu.aikaaSitten(this.nyt() - Number(el.dataset.ts));
+      });
+    }, 1000);
     setInterval(() => this.hae(), 20000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.hae(); });
   },
@@ -89,6 +100,7 @@ const Etusivu = {
       const r = await fetch('/api/anturit', { cache: 'no-store' });
       if (!r.ok) throw new Error(r.status);
       const data = await r.json();
+      this.kelloero = data.nyt - Date.now() / 1000;
       this.piirra(data.anturit);
       document.getElementById('live').classList.remove('katkos');
     } catch (e) {
@@ -122,7 +134,8 @@ const Etusivu = {
     const osat = [`<span><b>${anturit.length}</b> anturia</span>`];
     if (halyt) osat.push(`<span class="halytys-teksti"><b>${halyt}</b> ${halyt === 1 ? 'hälytys' : 'hälytystä'}</span>`);
     if (offline) osat.push(`<span><b>${offline}</b> ei yhteyttä</span>`);
-    osat.push(`<span class="hento">viimeisin viesti ${Apu.aikaaSitten(viimeisin)}</span>`);
+    const tuorein = Math.max(...anturit.map(a => a.viimeksi));
+    osat.push(`<span class="hento" data-ts="${tuorein}" data-etuliite="viimeisin viesti ">viimeisin viesti ${Apu.aikaaSitten(viimeisin)}</span>`);
     document.getElementById('yhteenveto').innerHTML = osat.join('<span class="erotin"></span>');
   },
 
@@ -135,22 +148,19 @@ const Etusivu = {
 
     let paaHtml = '<div class="paa-arvo hento">Ei mittauksia</div>';
     if (paa) {
-      if (paa.tyyppi === 'tila') {
-        paaHtml = `<div class="paa-arvo tila taso-${paa.taso}"><span class="tilapiste"></span>${Apu.esc(paa.arvo)}</div>
-                   <div class="paa-nimi">${Apu.esc(paa.nimi)} · muuttui ${Apu.aikaaSitten(Math.max(0, Math.floor(Date.now() / 1000) - paa.ts))}</div>`;
-      } else {
-        paaHtml = `<div class="paa-arvo taso-${paa.taso}">${Apu.esc(paa.arvo)}<span class="yksikko">${Apu.esc(paa.yksikko)}</span></div>
-                   <div class="paa-nimi">${Apu.esc(paa.nimi)}</div>`;
-      }
+      paaHtml = paa.tyyppi === 'tila'
+        ? `<div class="paa-arvo tila taso-${paa.taso}"><span class="tilapiste"></span>${Apu.esc(paa.arvo)}</div>`
+        : `<div class="paa-arvo taso-${paa.taso}">${Apu.esc(paa.arvo)}<span class="yksikko">${Apu.esc(paa.yksikko)}</span></div>`;
     }
-    const muutHtml = muut.map(k => `
-      <div class="pikku-arvo taso-${k.taso}">
-        <span class="pikku-luku">${Apu.esc(k.arvo)}<small>${Apu.esc(k.yksikko)}</small></span>
-        <span class="pikku-nimi">${Apu.esc(k.nimi)}</span>
-      </div>`).join('');
+    const lisa = paa && paa.tyyppi === 'tila'
+      ? `${Apu.esc(paa.nimi)} · muuttui <span data-ts="${paa.ts}">${Apu.aikaaSitten(a.ika_s + (a.viimeksi - paa.ts))}</span>`
+      : (paa ? Apu.esc(paa.nimi) : '');
+    const muutHtml = muut.map(k =>
+      `<span class="lisa-arvo taso-${k.taso}"><b>${Apu.esc(k.arvo)}</b>${k.yksikko ? ' ' + Apu.esc(k.yksikko) : ''}</span>`
+    ).join('<span class="piste">·</span>');
 
     const aika = a.yhteys
-      ? `<span class="aika">${Apu.aikaaSitten(a.ika_s)}</span>`
+      ? `<span class="aika" data-ts="${a.viimeksi}">${Apu.aikaaSitten(a.ika_s)}</span>`
       : `<span class="aika ei-yhteytta">Ei yhteyttä</span>`;
 
     return `
@@ -163,14 +173,19 @@ const Etusivu = {
         </div>
         ${aika}
       </div>
-      <div class="kortti-keski">${paaHtml}</div>
-      ${muut.length ? `<div class="kortti-muut">${muutHtml}</div>` : ''}
-      <div class="kortti-ala">
-        <span class="tilat">
-          ${akku ? `<span class="akku-tila">${Apu.akkuSvg(akku.luku)}${Apu.esc(akku.arvo)} %</span>` : ''}
-          ${a.rssi != null ? Apu.signaaliSvg(a.rssi) : ''}
-        </span>
-        <span class="avaa">Historia<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
+      <div class="kortti-keski">
+        ${paaHtml}
+        <div class="kortti-tiedot">
+          <span class="tilat">
+            ${akku ? `<span class="akku-tila">${Apu.akkuSvg(akku.luku)}${Apu.esc(akku.arvo)} %</span>` : ''}
+            ${a.rssi != null ? Apu.signaaliSvg(a.rssi) : ''}
+          </span>
+          <svg class="nuoli" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </div>
+      </div>
+      <div class="kortti-rivi">
+        <span class="paa-nimi">${lisa}</span>
+        ${muut.length ? `<span class="lisa-arvot">${muutHtml}</span>` : ''}
       </div>
     </a>`;
   },
@@ -181,7 +196,7 @@ const Etusivu = {
 /* ------------------------------------------------------------------ */
 const AnturiSivu = {
   eui: null,
-  alue: '24h',
+  alue: '1h',
   kaaviot: [],
   viimeksi: null,
 
@@ -235,18 +250,18 @@ const AnturiSivu = {
   },
 
   aikaAkseli(d) {
-    const lyhyt = d.alue === '24h';
+    const lyhyt = d.alue !== '7d';
+    const askelMin = { '1h': 15, '6h': 60, '24h': 240, '7d': 1440 }[d.alue] || 60;
     return {
       type: 'linear', min: d.alku * 1000, max: d.nyt * 1000,
       grid: { color: 'rgba(255,255,255,.06)' }, border: { display: false },
-      // Akselin merkit tasatunneille (24 h: 4 h välein) tai keskiyöhön (7 ja 30 vrk)
+      // Akselin merkit tasa-aikoihin paikallisen kellon mukaan (1 h: 15 min, 6 h: 1 h, 24 h: 4 h, 7 vrk: keskiyö)
       afterBuildTicks: akseli => {
-        const askel = { '24h': 4 * 3600e3, '7d': 86400e3, '30d': 5 * 86400e3 }[d.alue] || 86400e3;
         const t = new Date(d.alku * 1000);
-        t.setMinutes(0, 0, 0);
-        if (lyhyt) t.setHours(Math.ceil(t.getHours() / 4) * 4); else t.setHours(24);
+        const minuutit = t.getHours() * 60 + t.getMinutes() + (t.getSeconds() ? 1 : 0);
+        t.setHours(0, Math.ceil(minuutit / askelMin) * askelMin, 0, 0);
         const merkit = [];
-        for (let x = t.getTime(); x <= d.nyt * 1000; x += askel) merkit.push({ value: x });
+        for (let x = t.getTime(); x <= d.nyt * 1000; x += askelMin * 60000) merkit.push({ value: x });
         akseli.ticks = merkit;
       },
       ticks: {
@@ -293,7 +308,7 @@ const AnturiSivu = {
           data: k.pisteet.map(p => ({ x: p[0] * 1000, y: p[1] })),
           borderColor: PUNAINEN, backgroundColor: liuku, fill: true, borderWidth: 2,
           pointRadius: k.pisteet.length < 30 ? 2.5 : 0, pointHoverRadius: 5, tension: .3,
-          pointBackgroundColor: PUNAINEN,
+          pointBackgroundColor: PUNAINEN, cubicInterpolationMode: 'monotone',
         }] },
         options: {
           responsive: true, maintainAspectRatio: false, animation: animoi ? { duration: 500 } : false,
@@ -311,7 +326,10 @@ const AnturiSivu = {
           scales: {
             x: this.aikaAkseli(d),
             y: { grid: { color: 'rgba(255,255,255,.06)' }, border: { display: false },
-                 ticks: { maxTicksLimit: 5, callback: v => Apu.luku(v, k.desimaalit > 1 ? 1 : k.desimaalit) } },
+                 suggestedMin: k.min - Math.max((k.max - k.min) * .15, k.desimaalit ? .5 : 2),
+                 suggestedMax: k.max + Math.max((k.max - k.min) * .15, k.desimaalit ? .5 : 2),
+                 ticks: { maxTicksLimit: 5, precision: Math.min(k.desimaalit, 1),
+                          callback: v => Apu.luku(v, Math.min(k.desimaalit, 1)) } },
           },
         },
       }));
@@ -327,7 +345,7 @@ const AnturiSivu = {
     const n = Math.ceil((d.nyt - alku) / lokero);
     const maarat = new Array(n).fill(0);
     ajat.forEach(t => { const i = Math.floor((t - alku) / lokero); if (i >= 0 && i < n) maarat[i]++; });
-    const jakso = { '24h': 'vuorokauden', '7d': 'viikon', '30d': '30 päivän' }[d.alue];
+    const jakso = { '1h': 'tunnin', '6h': '6 tunnin', '24h': 'vuorokauden', '7d': 'viikon' }[d.alue];
     document.getElementById('aktiivisuus-teksti').textContent =
       `Liike havaittu ${ajat.length} kertaa viimeisen ${jakso} aikana.`;
     if (!window.Chart) return;

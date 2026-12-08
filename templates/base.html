@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>{% block title %}{{ otsikko }}{% endblock %} · FSM</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='tyyli.css') }}?v=4">
+<link rel="stylesheet" href="{{ url_for('static', filename='tyyli.css') }}?v=5">
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='fsm-merkki.png') }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='fsm-merkki.png') }}">
 </head>
@@ -33,7 +33,7 @@
   <span>FSM Oy · IoT-palvelut</span>
   <span class="alapalkki-linkit"><a href="{{ url_for('qr') }}">QR-koodi</a><a href="{{ url_for('hallinta') }}">Hallinta</a></span>
 </footer>
-<script src="{{ url_for('static', filename='app.js') }}?v=4"></script>
+<script src="{{ url_for('static', filename='app.js') }}?v=5"></script>
 {% block skriptit %}{% endblock %}
 </body>
 </html>

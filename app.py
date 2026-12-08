@@ -52,7 +52,7 @@ app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
-ALUEET = {"24h": 24 * 3600, "7d": 7 * 86400, "30d": 30 * 86400}
+ALUEET = {"1h": 3600, "6h": 6 * 3600, "24h": 24 * 3600, "7d": 7 * 86400}
 MAX_PISTEET = 360
 
 # ---------------------------------------------------------------------------
@@ -272,8 +272,8 @@ def api_anturi(deveui):
     rivi = db().execute("SELECT * FROM laitteet WHERE deveui=?", (deveui.lower(),)).fetchone()
     if rivi is None:
         abort(404)
-    alue = request.args.get("alue", "24h")
-    kesto = ALUEET.get(alue, ALUEET["24h"])
+    alue = request.args.get("alue", "1h")
+    kesto = ALUEET.get(alue, ALUEET["1h"])
     nyt = int(time.time())
     alku = nyt - kesto
 
@@ -311,7 +311,7 @@ def api_anturi(deveui):
     aktiivisuus = None
     liike = [t for t in tapahtumat if t["avain"] in ("occupancy", "pir", "motion_status") and t["taso"] > 0]
     if any(t["avain"] in ("occupancy", "pir", "motion_status") for t in tapahtumat):
-        lokero = 3600 if kesto <= 86400 else 86400
+        lokero = 300 if kesto <= 3600 else 1800 if kesto <= 6 * 3600 else 3600 if kesto <= 86400 else 86400
         aktiivisuus = {"lokero": lokero, "ajat": [t["ts"] for t in liike]}
 
     return jsonify(
