@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}QR-koodi{% endblock %}
+{% block bodyclass %}qr-sivu{% endblock %}
+{% block sisalto %}
+<section class="qr-kortti">
+  <p class="qr-ylaotsikko">Katso anturien data puhelimella</p>
+  <h1>Skannaa QR-koodi</h1>
+  <div id="qr" class="qr-kuva" aria-label="QR-koodi osoitteeseen {{ osoite }}"></div>
+  <p class="qr-osoite">{{ osoite }}</p>
+  <button class="nappi tulosta" type="button" onclick="window.print()">Tulosta</button>
+</section>
+{% endblock %}
+{% block skriptit %}
+<script src="{{ url_for('static', filename='vendor/qrcode.js') }}"></script>
+<script>
+  const q = qrcode(0, 'M'); q.addData({{ osoite|tojson }}); q.make();
+  document.getElementById('qr').innerHTML = q.createSvgTag({cellSize: 8, margin: 2, scalable: true});
+</script>
+{% endblock %}

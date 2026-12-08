@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ laite.nimi }}{% endblock %}
+{% block sisalto %}
+<a class="takaisin" href="{{ url_for('etusivu') }}">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Kaikki anturit
+</a>
+
+<section class="anturi-paa" id="anturi-paa">
+  <div class="anturi-otsikko">
+    <span class="kuvake iso" data-tyyppi="{{ laite.tyyppi }}"></span>
+    <div>
+      <h1>{{ laite.nimi }}</h1>
+      <p class="hento">{{ laite.tyyppinimi }}{% if laite.sijainti %} · {{ laite.sijainti }}{% endif %}</p>
+    </div>
+  </div>
+  <div class="anturi-tila" id="anturi-tila"></div>
+  <div class="arvoruudukko" id="arvot"></div>
+</section>
+
+<nav class="valitsin" id="valitsin" role="tablist" aria-label="Aikaväli">
+  <button type="button" data-alue="24h" class="valittu">24 h</button>
+  <button type="button" data-alue="7d">7 vrk</button>
+  <button type="button" data-alue="30d">30 vrk</button>
+</nav>
+
+<section id="kayrat" class="kayrat"></section>
+<section id="aktiivisuus-osio" class="paneeli" hidden>
+  <h2>Liiketunnistukset</h2>
+  <p class="hento" id="aktiivisuus-teksti"></p>
+  <div class="kaavio-alue matala"><canvas id="aktiivisuus"></canvas></div>
+</section>
+<section id="tapahtumat-osio" class="paneeli" hidden>
+  <h2>Tapahtumat</h2>
+  <ol class="tapahtumat" id="tapahtumat"></ol>
+</section>
+
+<section class="paneeli tekninen">
+  <h2>Laitetiedot</h2>
+  <dl id="tekninen"></dl>
+</section>
+{% endblock %}
+{% block skriptit %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script>AnturiSivu.kaynnista({{ laite.deveui|tojson }});</script>
+{% endblock %}

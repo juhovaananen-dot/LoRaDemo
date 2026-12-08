@@ -1,0 +1,18 @@
+[Unit]
+Description=FSM LoRaWAN-demo (gunicorn)
+After=network.target
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/lorademo
+EnvironmentFile=/etc/lorademo/asetukset.env
+Environment=LORADEMO_DB=/var/lib/lorademo/lorademo.db
+# Yksi worker ja muutama säie: noin 50–70 Mt muistia
+ExecStart=/opt/lorademo/.venv/bin/gunicorn -w 1 --threads 4 -b 127.0.0.1:8150 --timeout 30 app:app
+Restart=always
+RestartSec=3
+MemoryMax=200M
+
+[Install]
+WantedBy=multi-user.target

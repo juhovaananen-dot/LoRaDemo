@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block sisalto %}
+<section class="yhteenveto" id="yhteenveto" aria-live="polite"></section>
+<section class="kortit" id="kortit">
+  <div class="lataus">Haetaan anturien tietoja…</div>
+</section>
+<noscript><p class="tyhja">Sivu tarvitsee JavaScriptin.</p></noscript>
+{% endblock %}
+{% block skriptit %}
+<script>Etusivu.kaynnista();</script>
+{% endblock %}

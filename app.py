@@ -1,0 +1,412 @@
+"""FSM LoRaWAN-demo – Milesight UG63 -gatewayn anturidata puhelimelle.
+
+Gateway lähettää jokaisen anturiviestin HTTP:llä osoitteeseen /api/uplink/<avain>.
+Etusivulla jokainen anturi on oma korttinsa, ja korttia painamalla aukeaa historia.
+Hallintasivulla (salasana) anturit nimetään ja järjestetään.
+
+Paikallinen ajo:  python app.py   ->  http://127.0.0.1:5000
+"""
+import hmac
+import json
+import os
+import secrets
+import sqlite3
+import statistics
+import time
+from functools import wraps
+from pathlib import Path
+
+from flask import (Flask, abort, flash, g, jsonify, redirect, render_template, request,
+                   session, url_for)
+
+import anturit
+
+KANSIO = Path(__file__).resolve().parent
+
+
+def lue_env(polku):
+    """Lukee .env-tiedoston (AVAIN=arvo) ympäristömuuttujiksi, jos niitä ei ole jo asetettu."""
+    if not polku.exists():
+        return
+    for rivi in polku.read_text(encoding="utf-8").splitlines():
+        rivi = rivi.strip()
+        if not rivi or rivi.startswith("#") or "=" not in rivi:
+            continue
+        k, v = rivi.split("=", 1)
+        os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+lue_env(KANSIO / ".env")
+
+ASETUKSET = {
+    "TIETOKANTA": os.environ.get("LORADEMO_DB", str(KANSIO / "data" / "lorademo.db")),
+    "UPLINK_AVAIN": os.environ.get("UPLINK_AVAIN", "testiavain"),
+    "HALLINTA_SALASANA": os.environ.get("HALLINTA_SALASANA", "demo"),
+    "JULKINEN_OSOITE": os.environ.get("JULKINEN_OSOITE", "").rstrip("/"),
+    "SAILYTYS_PAIVAT": int(os.environ.get("SAILYTYS_PAIVAT", "90")),
+    "OTSIKKO": os.environ.get("OTSIKKO", "LoRaWAN-demo"),
+}
+
+app = Flask(__name__)
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+ALUEET = {"24h": 24 * 3600, "7d": 7 * 86400, "30d": 30 * 86400}
+MAX_PISTEET = 360
+
+# ---------------------------------------------------------------------------
+# Tietokanta
+# ---------------------------------------------------------------------------
+
+SKEEMA = """
+CREATE TABLE IF NOT EXISTS laitteet (
+    deveui TEXT PRIMARY KEY,
+    nimi TEXT NOT NULL,
+    sijainti TEXT NOT NULL DEFAULT '',
+    jarjestys INTEGER NOT NULL DEFAULT 100,
+    piilotettu INTEGER NOT NULL DEFAULT 0,
+    ensi_kerta INTEGER NOT NULL,
+    viimeksi INTEGER NOT NULL,
+    rssi REAL,
+    snr REAL,
+    arvot TEXT NOT NULL DEFAULT '{}',
+    viesteja INTEGER NOT NULL DEFAULT 0,
+    viimeisin_raaka TEXT
+);
+CREATE TABLE IF NOT EXISTS mittaukset (
+    id INTEGER PRIMARY KEY,
+    deveui TEXT NOT NULL,
+    ts INTEGER NOT NULL,
+    arvot TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_mittaukset ON mittaukset (deveui, ts);
+"""
+
+
+def db():
+    if "db" not in g:
+        Path(ASETUKSET["TIETOKANTA"]).parent.mkdir(parents=True, exist_ok=True)
+        g.db = sqlite3.connect(ASETUKSET["TIETOKANTA"], timeout=10)
+        g.db.row_factory = sqlite3.Row
+        g.db.execute("PRAGMA journal_mode=WAL")
+        g.db.execute("PRAGMA synchronous=NORMAL")
+    return g.db
+
+
+@app.teardown_appcontext
+def sulje_db(_):
+    yhteys = g.pop("db", None)
+    if yhteys is not None:
+        yhteys.close()
+
+
+with app.app_context():
+    db().executescript(SKEEMA)
+    db().commit()
+
+# ---------------------------------------------------------------------------
+# Apufunktiot
+# ---------------------------------------------------------------------------
+
+
+def odotettu_vali(deveui, kentat):
+    """Arvioi anturin lähetysvälin viimeisistä viesteistä; palauttaa raja-ajan sekunteina."""
+    if anturit.on_tapahtuma_anturi(kentat):
+        return anturit.TAPAHTUMA_ANTURI_RAJA_S
+    rivit = db().execute("SELECT ts FROM mittaukset WHERE deveui=? ORDER BY ts DESC LIMIT 12",
+                         (deveui,)).fetchall()
+    ajat = [r["ts"] for r in rivit]
+    valit = [a - b for a, b in zip(ajat, ajat[1:]) if a - b > 20]
+    if len(valit) < 2:
+        return 3 * 3600
+    return int(min(max(3 * statistics.median(valit), 1800), anturit.TAPAHTUMA_ANTURI_RAJA_S))
+
+
+def laite_json(rivi, nyt=None):
+    nyt = nyt or int(time.time())
+    arvot = json.loads(rivi["arvot"] or "{}")
+    kentat = anturit.jarjesta(arvot.keys())
+    tyyppi, tyyppinimi = anturit.anturin_tyyppi(kentat)
+    lista = []
+    for k in kentat:
+        arvo, ts = arvot[k]
+        teksti, taso, luku = anturit.tulkitse(k, arvo)
+        tiedot = anturit.kentan_tiedot(k)
+        tiedot.update({"arvo": teksti, "luku": luku, "taso": taso, "ts": ts})
+        lista.append(tiedot)
+    raja = odotettu_vali(rivi["deveui"], kentat)
+    ika = nyt - rivi["viimeksi"]
+    return {
+        "deveui": rivi["deveui"],
+        "nimi": rivi["nimi"],
+        "sijainti": rivi["sijainti"],
+        "tyyppi": tyyppi,
+        "tyyppinimi": tyyppinimi,
+        "viimeksi": rivi["viimeksi"],
+        "ika_s": ika,
+        "yhteys": ika <= raja,
+        "rssi": rivi["rssi"],
+        "snr": rivi["snr"],
+        "viesteja": rivi["viesteja"],
+        "kentat": lista,
+        "taso": max([f["taso"] for f in lista], default=0),
+    }
+
+
+def kirjautunut(f):
+    @wraps(f)
+    def kaari(*a, **kw):
+        if not session.get("hallinta"):
+            return redirect(url_for("kirjaudu", seuraava=request.path))
+        return f(*a, **kw)
+    return kaari
+
+
+def csrf_tarkistus():
+    if request.form.get("csrf") != session.get("csrf"):
+        abort(400)
+
+
+@app.context_processor
+def yleiset():
+    if "csrf" not in session:
+        session["csrf"] = secrets.token_hex(16)
+    return {"otsikko": ASETUKSET["OTSIKKO"], "csrf": session["csrf"]}
+
+
+# ---------------------------------------------------------------------------
+# Gatewayn vastaanotto
+# ---------------------------------------------------------------------------
+
+
+@app.post("/api/uplink/<avain>")
+def uplink(avain):
+    if not hmac.compare_digest(avain, ASETUKSET["UPLINK_AVAIN"]):
+        abort(403)
+    viesti = request.get_json(force=True, silent=True)
+    if viesti is None:
+        return jsonify(ok=False, virhe="Viesti ei ole JSON-muodossa"), 400
+    viestit = viesti if isinstance(viesti, list) else [viesti]
+    tallennettu = 0
+    nyt = int(time.time())
+    for v in viestit:
+        purettu = anturit.pura_viesti(v)
+        if not purettu:
+            continue
+        tallenna(purettu, v, nyt)
+        tallennettu += 1
+    db().commit()
+    if tallennettu and nyt % 50 == 0:
+        siivoa()
+    return jsonify(ok=True, tallennettu=tallennettu)
+
+
+def tallenna(p, raaka, nyt):
+    yhteys = db()
+    rivi = yhteys.execute("SELECT * FROM laitteet WHERE deveui=?", (p["deveui"],)).fetchone()
+    raaka_txt = json.dumps(raaka, ensure_ascii=False)[:4000]
+    if rivi is None:
+        nimi = p["nimi"] or f"Anturi {p['deveui'][-4:].upper()}"
+        yhteys.execute(
+            "INSERT INTO laitteet (deveui, nimi, ensi_kerta, viimeksi, rssi, snr, arvot, viesteja, viimeisin_raaka)"
+            " VALUES (?,?,?,?,?,?,?,1,?)",
+            (p["deveui"], str(nimi)[:60], nyt, nyt, p["rssi"], p["snr"],
+             json.dumps({k: [v, nyt] for k, v in p["arvot"].items()}), raaka_txt))
+    else:
+        arvot = json.loads(rivi["arvot"] or "{}")
+        for k, v in p["arvot"].items():
+            arvot[k] = [v, nyt]
+        yhteys.execute(
+            "UPDATE laitteet SET viimeksi=?, rssi=COALESCE(?, rssi), snr=COALESCE(?, snr), arvot=?,"
+            " viesteja=viesteja+1, viimeisin_raaka=? WHERE deveui=?",
+            (nyt, p["rssi"], p["snr"], json.dumps(arvot), raaka_txt, p["deveui"]))
+    if p["arvot"]:
+        yhteys.execute("INSERT INTO mittaukset (deveui, ts, arvot) VALUES (?,?,?)",
+                       (p["deveui"], nyt, json.dumps(p["arvot"])))
+
+
+def siivoa():
+    raja = int(time.time()) - ASETUKSET["SAILYTYS_PAIVAT"] * 86400
+    db().execute("DELETE FROM mittaukset WHERE ts < ?", (raja,))
+    db().commit()
+
+
+# ---------------------------------------------------------------------------
+# Julkiset sivut ja rajapinta
+# ---------------------------------------------------------------------------
+
+
+@app.get("/")
+def etusivu():
+    return render_template("index.html")
+
+
+@app.get("/anturi/<deveui>")
+def anturi_sivu(deveui):
+    rivi = db().execute("SELECT * FROM laitteet WHERE deveui=?", (deveui.lower(),)).fetchone()
+    if rivi is None:
+        abort(404)
+    return render_template("anturi.html", laite=laite_json(rivi))
+
+
+@app.get("/api/anturit")
+def api_anturit():
+    nyt = int(time.time())
+    rivit = db().execute(
+        "SELECT * FROM laitteet WHERE piilotettu=0 ORDER BY jarjestys, nimi").fetchall()
+    return jsonify(nyt=nyt, anturit=[laite_json(r, nyt) for r in rivit])
+
+
+@app.get("/api/anturi/<deveui>")
+def api_anturi(deveui):
+    rivi = db().execute("SELECT * FROM laitteet WHERE deveui=?", (deveui.lower(),)).fetchone()
+    if rivi is None:
+        abort(404)
+    alue = request.args.get("alue", "24h")
+    kesto = ALUEET.get(alue, ALUEET["24h"])
+    nyt = int(time.time())
+    alku = nyt - kesto
+
+    # Edellinen arvo ennen aikaväliä, jotta tilamuutokset voidaan päätellä oikein
+    rivit = db().execute(
+        "SELECT ts, arvot FROM mittaukset WHERE deveui=? AND ts>=? ORDER BY ts",
+        (rivi["deveui"], alku)).fetchall()
+
+    sarjat, tapahtumat, edellinen = {}, [], {}
+    for r in rivit:
+        for k, v in json.loads(r["arvot"]).items():
+            tiedot = anturit.kentan_tiedot(k)
+            if tiedot["tyyppi"] == "tila":
+                teksti, taso, _ = anturit.tulkitse(k, v)
+                if edellinen.get(k) != teksti:
+                    tapahtumat.append({"ts": r["ts"], "kentta": tiedot["nimi"], "avain": k,
+                                       "arvo": teksti, "taso": taso})
+                    edellinen[k] = teksti
+            elif isinstance(v, (int, float)) and not isinstance(v, bool):
+                sarjat.setdefault(k, []).append((r["ts"], float(v)))
+
+    kayrat = []
+    for k in anturit.jarjesta(sarjat):
+        pisteet = harvenna(sarjat[k], alku, nyt)
+        arvot = [p[1] for p in sarjat[k]]
+        tiedot = anturit.kentan_tiedot(k)
+        tiedot.update({
+            "pisteet": pisteet,
+            "min": min(arvot), "max": max(arvot), "ka": sum(arvot) / len(arvot),
+            "desimaalit": anturit.KENTAT.get(k, {}).get("desimaalit", 1),
+        })
+        kayrat.append(tiedot)
+
+    # Liiketunnistimen aktiivisuus tunneittain/päivittäin
+    aktiivisuus = None
+    liike = [t for t in tapahtumat if t["avain"] in ("occupancy", "pir", "motion_status") and t["taso"] > 0]
+    if any(t["avain"] in ("occupancy", "pir", "motion_status") for t in tapahtumat):
+        lokero = 3600 if kesto <= 86400 else 86400
+        aktiivisuus = {"lokero": lokero, "ajat": [t["ts"] for t in liike]}
+
+    return jsonify(
+        laite=laite_json(rivi, nyt), alue=alue, alku=alku, nyt=nyt, kayrat=kayrat,
+        tapahtumat=list(reversed(tapahtumat))[:150], aktiivisuus=aktiivisuus,
+        mittauksia=len(rivit))
+
+
+def harvenna(pisteet, alku, loppu):
+    """Laskee keskiarvot tasaisin välein, jotta pitkänkin ajan käyrä pysyy kevyenä."""
+    if len(pisteet) <= MAX_PISTEET:
+        return [[t, round(v, 3)] for t, v in pisteet]
+    vali = (loppu - alku) / MAX_PISTEET
+    lokerot = {}
+    for t, v in pisteet:
+        i = int((t - alku) / vali)
+        lokerot.setdefault(i, []).append((t, v))
+    tulos = []
+    for i in sorted(lokerot):
+        ryhma = lokerot[i]
+        tulos.append([int(sum(t for t, _ in ryhma) / len(ryhma)),
+                      round(sum(v for _, v in ryhma) / len(ryhma), 3)])
+    return tulos
+
+
+@app.get("/qr")
+def qr():
+    osoite = ASETUKSET["JULKINEN_OSOITE"] or request.host_url.rstrip("/")
+    return render_template("qr.html", osoite=osoite)
+
+
+# ---------------------------------------------------------------------------
+# Hallinta
+# ---------------------------------------------------------------------------
+
+
+@app.route("/hallinta/kirjaudu", methods=["GET", "POST"])
+def kirjaudu():
+    if request.method == "POST":
+        csrf_tarkistus()
+        if hmac.compare_digest(request.form.get("salasana", ""), ASETUKSET["HALLINTA_SALASANA"]):
+            session["hallinta"] = True
+            seuraava = request.args.get("seuraava", "")
+            return redirect(seuraava if seuraava.startswith("/hallinta") else url_for("hallinta"))
+        time.sleep(1)
+        flash("Väärä salasana.")
+    return render_template("kirjaudu.html")
+
+
+@app.get("/hallinta/ulos")
+def ulos():
+    session.pop("hallinta", None)
+    return redirect(url_for("etusivu"))
+
+
+@app.get("/hallinta")
+@kirjautunut
+def hallinta():
+    rivit = db().execute("SELECT * FROM laitteet ORDER BY jarjestys, nimi").fetchall()
+    laitteet = []
+    for r in rivit:
+        l = laite_json(r)
+        l.update({"jarjestys": r["jarjestys"], "piilotettu": r["piilotettu"],
+                  "raaka": r["viimeisin_raaka"] or ""})
+        laitteet.append(l)
+    osoite = ASETUKSET["JULKINEN_OSOITE"] or request.host_url.rstrip("/")
+    return render_template("hallinta.html", laitteet=laitteet,
+                           uplink_osoite=f"{osoite}/api/uplink/{ASETUKSET['UPLINK_AVAIN']}")
+
+
+@app.post("/hallinta/anturi/<deveui>")
+@kirjautunut
+def tallenna_anturi(deveui):
+    csrf_tarkistus()
+    nimi = request.form.get("nimi", "").strip()[:60] or f"Anturi {deveui[-4:].upper()}"
+    sijainti = request.form.get("sijainti", "").strip()[:60]
+    try:
+        jarjestys = int(request.form.get("jarjestys", "100"))
+    except ValueError:
+        jarjestys = 100
+    piilotettu = 1 if request.form.get("piilotettu") else 0
+    db().execute("UPDATE laitteet SET nimi=?, sijainti=?, jarjestys=?, piilotettu=? WHERE deveui=?",
+                 (nimi, sijainti, jarjestys, piilotettu, deveui))
+    db().commit()
+    flash(f"Tallennettu: {nimi}")
+    return redirect(url_for("hallinta"))
+
+
+@app.post("/hallinta/anturi/<deveui>/poista")
+@kirjautunut
+def poista_anturi(deveui):
+    csrf_tarkistus()
+    db().execute("DELETE FROM mittaukset WHERE deveui=?", (deveui,))
+    db().execute("DELETE FROM laitteet WHERE deveui=?", (deveui,))
+    db().commit()
+    flash("Anturi ja sen historia poistettu.")
+    return redirect(url_for("hallinta"))
+
+
+@app.get("/terveys")
+def terveys():
+    db().execute("SELECT 1")
+    return "ok"
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "5000")), debug=True)

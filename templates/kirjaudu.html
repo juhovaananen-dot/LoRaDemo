@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Hallinta{% endblock %}
+{% block sisalto %}
+<section class="paneeli kapea">
+  <h1>Hallinta</h1>
+  <p class="hento">Antureiden nimeäminen ja järjestys.</p>
+  <form method="post" class="lomake">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Salasana<input type="password" name="salasana" autocomplete="current-password" autofocus required></label>
+    <button class="nappi" type="submit">Kirjaudu</button>
+  </form>
+</section>
+{% endblock %}

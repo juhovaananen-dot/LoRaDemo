@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Hallinta{% endblock %}
+{% block sisalto %}
+<div class="hallinta-otsikko">
+  <h1>Hallinta</h1>
+  <a class="nappi toissijainen" href="{{ url_for('ulos') }}">Kirjaudu ulos</a>
+</div>
+
+<section class="paneeli">
+  <h2>UG63:n lähetysosoite</h2>
+  <p class="hento">Gatewayn asetuksiin: <em>Network Server → Applications → Data Transmission: HTTP(S) → Uplink data</em>.</p>
+  <code class="osoite" id="uplink">{{ uplink_osoite }}</code>
+  <button class="nappi toissijainen pieni" type="button" onclick="navigator.clipboard.writeText(document.getElementById('uplink').textContent)">Kopioi</button>
+</section>
+
+{% if not laitteet %}
+<section class="paneeli"><p class="hento">Antureita ei ole vielä. Ne ilmestyvät tänne automaattisesti ensimmäisestä viestistä.</p></section>
+{% endif %}
+
+{% for l in laitteet %}
+<section class="paneeli hallinta-laite{% if l.piilotettu %} piilossa{% endif %}">
+  <div class="hallinta-rivi">
+    <span class="kuvake" data-tyyppi="{{ l.tyyppi }}"></span>
+    <div class="hallinta-nimi">
+      <strong>{{ l.nimi }}</strong>
+      <span class="hento">{{ l.tyyppinimi }} · {{ l.deveui|upper }} · {{ l.viesteja }} viestiä</span>
+    </div>
+  </div>
+  <form method="post" action="{{ url_for('tallenna_anturi', deveui=l.deveui) }}" class="lomake ruudukko">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Nimi<input name="nimi" value="{{ l.nimi }}" maxlength="60"></label>
+    <label>Sijainti<input name="sijainti" value="{{ l.sijainti }}" maxlength="60" placeholder="esim. Neuvotteluhuone"></label>
+    <label class="lyhyt">Järjestys<input name="jarjestys" type="number" value="{{ l.jarjestys }}"></label>
+    <label class="valinta"><input type="checkbox" name="piilotettu" value="1" {% if l.piilotettu %}checked{% endif %}> Piilota etusivulta</label>
+    <button class="nappi" type="submit">Tallenna</button>
+  </form>
+  <details>
+    <summary>Viimeisin vastaanotettu viesti</summary>
+    <pre class="raaka">{{ l.raaka }}</pre>
+  </details>
+  <form method="post" action="{{ url_for('poista_anturi', deveui=l.deveui) }}" onsubmit="return confirm('Poistetaanko tämä anturi ja koko sen historia?');">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="linkkinappi" type="submit">Poista anturi ja historia</button>
+  </form>
+</section>
+{% endfor %}
+{% endblock %}
+{% block skriptit %}<script>Kuvakkeet.tayta(document);</script>{% endblock %}
