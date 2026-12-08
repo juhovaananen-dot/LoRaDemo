@@ -30,6 +30,7 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>Nimi<input name="nimi" value="{{ l.nimi }}" maxlength="60"></label>
     <label>Sijainti<input name="sijainti" value="{{ l.sijainti }}" maxlength="60" placeholder="esim. Neuvotteluhuone"></label>
+    <label>Anturityyppi<select name="malli">{% for k, v in mallit.items() %}<option value="{{ k }}" {% if l.malli == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
     <label class="lyhyt">Järjestys<input name="jarjestys" type="number" value="{{ l.jarjestys }}"></label>
     <label class="valinta"><input type="checkbox" name="piilotettu" value="1" {% if l.piilotettu %}checked{% endif %}> Piilota etusivulta</label>
     <button class="nappi" type="submit">Tallenna</button>

@@ -72,7 +72,8 @@ CREATE TABLE IF NOT EXISTS laitteet (
     snr REAL,
     arvot TEXT NOT NULL DEFAULT '{}',
     viesteja INTEGER NOT NULL DEFAULT 0,
-    viimeisin_raaka TEXT
+    viimeisin_raaka TEXT,
+    malli TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS mittaukset (
     id INTEGER PRIMARY KEY,
@@ -103,6 +104,8 @@ def sulje_db(_):
 
 with app.app_context():
     db().executescript(SKEEMA)
+    if "malli" not in [r[1] for r in db().execute("PRAGMA table_info(laitteet)")]:
+        db().execute("ALTER TABLE laitteet ADD COLUMN malli TEXT NOT NULL DEFAULT ''")
     db().commit()
 
 # ---------------------------------------------------------------------------
@@ -180,13 +183,14 @@ def yleiset():
 # ---------------------------------------------------------------------------
 
 
-@app.post("/api/uplink/<avain>")
+@app.route("/api/uplink/<avain>", methods=["GET", "HEAD", "POST", "PUT"])
 def uplink(avain):
     if not hmac.compare_digest(avain, ASETUKSET["UPLINK_AVAIN"]):
         abort(403)
-    viesti = request.get_json(force=True, silent=True)
+    # Gateway voi testata yhteyden tyhjällä tai muulla kuin JSON-pyynnöllä: vastataan OK
+    viesti = request.get_json(force=True, silent=True) if request.method in ("POST", "PUT") else None
     if viesti is None:
-        return jsonify(ok=False, virhe="Viesti ei ole JSON-muodossa"), 400
+        return jsonify(ok=True, tallennettu=0)
     viestit = viesti if isinstance(viesti, list) else [viesti]
     tallennettu = 0
     nyt = int(time.time())
@@ -205,6 +209,11 @@ def uplink(avain):
 def tallenna(p, raaka, nyt):
     yhteys = db()
     rivi = yhteys.execute("SELECT * FROM laitteet WHERE deveui=?", (p["deveui"],)).fetchone()
+    if p["raakadata"]:
+        # Purkamaton Milesight-viesti: puretaan tässä
+        aiemmat = json.loads(rivi["arvot"] or "{}").keys() if rivi else ()
+        malli = (rivi["malli"] if rivi else "") or anturit.arvaa_malli(p["nimi"], aiemmat)
+        p["arvot"] = anturit.pura_milesight(p["raakadata"], malli)
     raaka_txt = json.dumps(raaka, ensure_ascii=False)[:4000]
     if rivi is None:
         nimi = p["nimi"] or f"Anturi {p['deveui'][-4:].upper()}"
@@ -366,10 +375,10 @@ def hallinta():
     for r in rivit:
         l = laite_json(r)
         l.update({"jarjestys": r["jarjestys"], "piilotettu": r["piilotettu"],
-                  "raaka": r["viimeisin_raaka"] or ""})
+                  "raaka": r["viimeisin_raaka"] or "", "malli": r["malli"]})
         laitteet.append(l)
     osoite = ASETUKSET["JULKINEN_OSOITE"] or request.host_url.rstrip("/")
-    return render_template("hallinta.html", laitteet=laitteet,
+    return render_template("hallinta.html", laitteet=laitteet, mallit=anturit.MALLIT,
                            uplink_osoite=f"{osoite}/api/uplink/{ASETUKSET['UPLINK_AVAIN']}")
 
 
@@ -384,8 +393,10 @@ def tallenna_anturi(deveui):
     except ValueError:
         jarjestys = 100
     piilotettu = 1 if request.form.get("piilotettu") else 0
-    db().execute("UPDATE laitteet SET nimi=?, sijainti=?, jarjestys=?, piilotettu=? WHERE deveui=?",
-                 (nimi, sijainti, jarjestys, piilotettu, deveui))
+    malli = request.form.get("malli", "")
+    malli = malli if malli in anturit.MALLIT else ""
+    db().execute("UPDATE laitteet SET nimi=?, sijainti=?, jarjestys=?, piilotettu=?, malli=? WHERE deveui=?",
+                 (nimi, sijainti, jarjestys, piilotettu, malli, deveui))
     db().commit()
     flash(f"Tallennettu: {nimi}")
     return redirect(url_for("hallinta"))

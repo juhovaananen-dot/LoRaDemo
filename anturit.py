@@ -4,7 +4,12 @@ UG63:n sisäinen verkkopalvelin purkaa anturin viestin (payload codec) ja lähet
 purkutuloksen HTTP:llä. Purettujen kenttien nimet tulevat Milesightin dekoodereista
 (esim. temperature, humidity, co2, occupancy, leakage_status, magnet_status, battery).
 Tuntemattomatkin kentät tallennetaan ja näytetään, vain ilman suomenkielistä nimeä.
+
+Jos gateway lähettää viestin purkamattomana (UG63: base64-kenttä "data"), se puretaan
+tässä Milesightin dekoodereiden mukaisesti (pura_milesight).
 """
+import base64
+import binascii
 
 # Kentän tyyppi: "luku" piirretään käyränä, "tila" näytetään tapahtumina.
 # taso: palauttaa hälytystason arvolle: 0 = normaali, 1 = huomio, 2 = hälytys
@@ -64,7 +69,7 @@ METAKENTAT = {
     "received_at", "correlation_ids", "type", "gatewayid", "gweui", "ipv4", "rssi", "snr", "lorasnr",
     "frequency", "channel", "port", "counter", "payload", "raw", "decoded_payload", "report_type",
     "ipso_version", "hardware_version", "firmware_version", "sn", "lorawan_class", "device_status",
-    "power", "tsl_version", "product_sn", "battery_level_text",
+    "power", "tsl_version", "product_sn", "battery_level_text", "acknowledged", "devicestatus",
 }
 
 # Pelkillä tilakentillä toimivat anturit lähettävät usein vain muutoksesta ja harvalla
@@ -201,6 +206,16 @@ def pura_viesti(viesti):
     else:
         arvot = _arvot(viesti)  # Milesight-gateway: puretut kentät viestin juuressa
 
+    # UG63 lähettää anturin viestin purkamattomana (base64-kenttä "data")
+    raakadata = None
+    if not arvot:
+        d = _hae(viesti, "data", "uplink_message.frm_payload")
+        if isinstance(d, str) and d:
+            try:
+                raakadata = base64.b64decode(d, validate=False)
+            except (ValueError, binascii.Error):
+                raakadata = None
+
     rx = _hae(viesti, "rxInfo") or _hae(viesti, "uplink_message.rx_metadata")
     rx0 = rx[0] if isinstance(rx, list) and rx and isinstance(rx[0], dict) else {}
     rssi = _hae(rx0, "rssi") if rx0 else _hae(viesti, "rssi")
@@ -210,6 +225,106 @@ def pura_viesti(viesti):
         "deveui": eui,
         "nimi": _hae(viesti, "deviceName", "deviceInfo.deviceName", "end_device_ids.device_id"),
         "arvot": arvot,
+        "raakadata": raakadata,
         "rssi": rssi if isinstance(rssi, (int, float)) else None,
         "snr": snr if isinstance(snr, (int, float)) else None,
     }
+
+
+# ---------------------------------------------------------------------------
+# Milesight-anturien viestien purku (sama rakenne kuin Milesightin omissa dekoodereissa)
+# Viesti koostuu peräkkäisistä lohkoista: kanava (1 tavu), tyyppi (1 tavu), arvo.
+# ---------------------------------------------------------------------------
+
+MALLIT = {
+    "": "Automaattinen",
+    "ws303": "Vuotoanturi (WS303)",
+    "ws301": "Ovikytkin (WS301)",
+}
+
+
+def _u16(b, i):
+    return b[i] | (b[i + 1] << 8)
+
+
+def _i16(b, i):
+    v = _u16(b, i)
+    return v - 0x10000 if v & 0x8000 else v
+
+
+# (kanava, tyyppi) -> (kenttä, pituus tavuina, tulkinta)
+_MILESIGHT = {
+    (0x01, 0x75): ("battery", 1, lambda b, i: b[i]),
+    (0x03, 0x67): ("temperature", 2, lambda b, i: _i16(b, i) / 10),
+    (0x83, 0x67): ("temperature", 3, lambda b, i: _i16(b, i) / 10),   # lämpötila + hälytystieto
+    (0x04, 0x68): ("humidity", 1, lambda b, i: b[i] / 2),
+    (0x05, 0x00): ("occupancy", 1, lambda b, i: "occupied" if b[i] else "vacant"),  # WS203 / AM30x PIR
+    (0x06, 0xCB): ("light_level", 1, lambda b, i: b[i]),
+    (0x07, 0x7D): ("co2", 2, _u16),
+    (0x08, 0x7D): ("tvoc", 2, lambda b, i: _u16(b, i) / 100),
+    (0x08, 0xE6): ("tvoc", 2, _u16),
+    (0x09, 0x73): ("pressure", 2, lambda b, i: _u16(b, i) / 10),
+    (0x0B, 0x7D): ("pm2_5", 2, _u16),
+    (0x0C, 0x7D): ("pm10", 2, _u16),
+    (0x0E, 0x01): (None, 1, None),                                     # summerin tila, ei näytetä
+    (0x04, 0x00): ("install_status", 1, lambda b, i: "uninstall" if b[i] else "install"),  # WS301
+    # 0x03 0x00 on WS303:ssa vuoto ja WS301:ssä ovi – ratkaistaan erikseen alla
+}
+
+# Laitetietolohkot (kanava 0xFF): ohitetaan, mutta pituus tarvitaan
+_LAITETIETO = {0x01: 1, 0x09: 2, 0x0A: 2, 0xFF: 2, 0x16: 8, 0x08: 6, 0x0F: 1, 0xFE: 1, 0x0B: 1}
+
+
+def pura_milesight(data, malli=""):
+    """Purkaa Milesight-anturin viestin. malli: "ws303", "ws301" tai "" (päätellään).
+
+    Palauttaa sanakirjan kentistä. Tuntemattomaan lohkoon purku pysähtyy, ja siihen
+    mennessä puretut arvot palautetaan.
+    """
+    tulos = {}
+    tila_03 = None
+    i = 0
+    n = len(data)
+    while i + 2 <= n:
+        kanava, tyyppi = data[i], data[i + 1]
+        i += 2
+        if kanava == 0xFF and tyyppi in _LAITETIETO:
+            i += _LAITETIETO[tyyppi]
+            continue
+        if (kanava, tyyppi) == (0x03, 0x00):
+            if i >= n:
+                break
+            tila_03 = data[i]
+            i += 1
+            continue
+        maar = _MILESIGHT.get((kanava, tyyppi))
+        if not maar or i + maar[1] > n:
+            break  # tuntematon lohko (esim. tallennettu historia tai asetusvastaus)
+        kentta, pituus, tulkinta = maar
+        if kentta:
+            arvo = tulkinta(data, i)
+            tulos[kentta] = round(arvo, 2) if isinstance(arvo, float) else arvo
+        i += pituus
+
+    if tila_03 is not None:
+        ovi = malli == "ws301" or (malli != "ws303" and "install_status" in tulos)
+        if ovi:
+            tulos["magnet_status"] = "open" if tila_03 else "close"
+        else:
+            tulos["leakage_status"] = "leak" if tila_03 else "normal"
+    return tulos
+
+
+def arvaa_malli(nimi, aiemmat_kentat=()):
+    """Päättelee WS301/WS303-erottelun gatewayn laitenimestä tai aiemmista viesteistä."""
+    k = set(aiemmat_kentat)
+    if k & {"magnet_status", "install_status"}:
+        return "ws301"
+    if "leakage_status" in k:
+        return "ws303"
+    nimi = (nimi or "").lower()
+    if any(s in nimi for s in ("ws301", "ovi", "door", "magnet", "magneetti")):
+        return "ws301"
+    if any(s in nimi for s in ("ws303", "vuoto", "leak", "vesi")):
+        return "ws303"
+    return ""

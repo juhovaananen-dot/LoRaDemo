@@ -206,12 +206,13 @@ h1, h2 { margin: 0; letter-spacing: -.01em; }
 .hallinta-otsikko h1 { font-size: 24px; }
 .lomake { display: grid; gap: 12px; margin-top: 14px; }
 .lomake.ruudukko { grid-template-columns: 1fr; align-items: end; }
-@media (min-width: 720px) { .lomake.ruudukko { grid-template-columns: 2fr 2fr 100px auto auto; } }
+@media (min-width: 720px) { .lomake.ruudukko { grid-template-columns: 2fr 2fr 1.6fr 90px auto auto; } }
 .lomake label { display: grid; gap: 5px; font-size: 13px; color: var(--hento); }
 .lomake label.valinta { display: flex; align-items: center; gap: 8px; color: var(--harmaa6); padding-bottom: 10px; }
 .lomake input[type=text], .lomake input:not([type]), .lomake input[type=password], .lomake input[type=number] {
   font: inherit; color: #fff; background: #000; border: 1px solid var(--viiva); border-radius: 10px; padding: 11px 12px; width: 100%;
 }
+.lomake select { font: inherit; color: #fff; background: #000; border: 1px solid var(--viiva); border-radius: 10px; padding: 11px 12px; width: 100%; }
 .lomake input:focus { outline: 2px solid var(--punainen); outline-offset: 0; border-color: transparent; }
 .lomake input[type=checkbox] { accent-color: var(--punainen); width: 18px; height: 18px; }
 .nappi { font: inherit; font-weight: 700; color: #fff; background: var(--punainen); border: 0; border-radius: 10px; padding: 11px 18px; cursor: pointer; text-decoration: none; display: inline-block; text-align: center; }
