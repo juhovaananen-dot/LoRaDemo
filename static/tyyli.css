@@ -251,3 +251,19 @@ summary { cursor: pointer; }
   .qr-osoite { color: #000; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---------- Vaalea sivupohja: tausta valkoinen, kortit ja paneelit pysyvät mustina ---------- */
+body { background: #ffffff; }
+.yhteenveto { color: #4a4b4e; }
+.yhteenveto b { color: #000; }
+.yhteenveto .erotin { background: #c4c6c8; }
+.lataus, .tyhja { color: #6b6d70; }
+.tyhja strong { color: #000; }
+.takaisin { color: #1b1b1e; }
+.hallinta-otsikko h1 { color: #000; }
+.hallinta-otsikko .nappi.toissijainen { color: #1b1b1e; border-color: #c4c6c8; }
+.kortti, .anturi-paa, .paneeli, .qr-kortti { box-shadow: 0 6px 18px rgba(0, 0, 0, .12); }
+@media (hover: hover) { .kortti:hover { border-color: #3b3b40; box-shadow: 0 10px 26px rgba(0, 0, 0, .2); } }
+.alapalkki { border-top-color: #e6e7e8; color: #6b6d70; }
+.alapalkki a:hover { color: #000; }
+@media print { .qr-kortti { box-shadow: none; } }

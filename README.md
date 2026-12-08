@@ -29,7 +29,9 @@ toisessa ikkunassa.
    **Payload Codec** (Milesightin valmis dekooderi, esim. WS303, WS203, AM103L, WS301). Ilman sitä
    gateway lähettää vain purkamattoman datan, eikä demo näe arvoja.
 2. Saman sovelluksen **Data Transmission**: tyyppi **HTTP(S)**, ja kohtaan **Uplink data** osoite
-   `https://fsmdemo.duckdns.org/api/uplink/<UPLINK_AVAIN>` (osoite näkyy myös hallintasivulla).
+   `http://fsmdemo.duckdns.org/api/uplink/<UPLINK_AVAIN>` (osoite näkyy myös hallintasivulla).
+   Käytä **http**-osoitetta: UG63 ei hyväksy Let's Encryptin varmennetta, eikä tarkistusta voi poistaa.
+   Jos gatewayssa on Milesight IoT Cloud päällä, data menee pilveen: ota pilvi pois käytöstä.
 3. Lisää anturit (**Network Server → Devices**) tähän sovellukseen.
 
 Hallintasivulla näkyy jokaisen anturin viimeisin vastaanotettu viesti, josta näkee, tuleeko purettu data perille.
@@ -64,7 +66,7 @@ systemctl daemon-reload && systemctl enable --now lorademo
 cp /opt/lorademo/palvelin/nginx-lorademo.conf /etc/nginx/sites-available/lorademo
 ln -s /etc/nginx/sites-available/lorademo /etc/nginx/sites-enabled/lorademo
 nginx -t && systemctl reload nginx
-certbot --nginx -d fsmdemo.duckdns.org   # HTTPS-varmenne
+certbot certonly --nginx -d fsmdemo.duckdns.org   # HTTPS-varmenne; aja ennen nginx-asetuksen kopiointia
 ```
 
 Jos DuckDNS-nimi on eri, vaihda se `nginx-lorademo.conf`-tiedostoon ja asetuksiin. Sovellus kuuntelee

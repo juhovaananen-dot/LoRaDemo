@@ -379,7 +379,7 @@ def hallinta():
         laitteet.append(l)
     osoite = ASETUKSET["JULKINEN_OSOITE"] or request.host_url.rstrip("/")
     return render_template("hallinta.html", laitteet=laitteet, mallit=anturit.MALLIT,
-                           uplink_osoite=f"{osoite}/api/uplink/{ASETUKSET['UPLINK_AVAIN']}")
+                           uplink_osoite=f"{osoite.replace('https://', 'http://', 1)}/api/uplink/{ASETUKSET['UPLINK_AVAIN']}")
 
 
 @app.post("/hallinta/anturi/<deveui>")
