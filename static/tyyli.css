@@ -1,20 +1,16 @@
-/* FSM LoRaWAN-demo – puna-musta teema (FSM punainen #ee292a, Cool Gray 6 C / 1 C) */
-@font-face { font-family: Archivo; font-weight: 400; font-style: normal; font-display: swap; src: url(fontit/archivo-latin-400-normal.woff2) format('woff2'); }
-@font-face { font-family: Archivo; font-weight: 500; font-style: normal; font-display: swap; src: url(fontit/archivo-latin-500-normal.woff2) format('woff2'); }
-@font-face { font-family: Archivo; font-weight: 600; font-style: normal; font-display: swap; src: url(fontit/archivo-latin-600-normal.woff2) format('woff2'); }
-@font-face { font-family: Archivo; font-weight: 700; font-style: normal; font-display: swap; src: url(fontit/archivo-latin-700-normal.woff2) format('woff2'); }
-@font-face { font-family: Archivo; font-weight: 800; font-style: normal; font-display: swap; src: url(fontit/archivo-latin-800-normal.woff2) format('woff2'); }
+/* FSM LoRaWAN-demo – FSM:n brändiohjeen mukaan: punainen #c42022, musta, harmaa #d9d9d9.
+   Verkossa käytetään brändiohjeen mukaisesti Arial-fonttia. */
 
 :root {
   --tausta: #070708;
   --kortti: #141416;
   --kortti2: #1b1b1e;
   --viiva: #2a2a2e;
-  --punainen: #ee292a;
-  --punainen-tumma: #a8191a;
+  --punainen: #c42022;
+  --punainen-tumma: #9a181a;
   --teksti: #ffffff;
-  --harmaa6: #d1d3d4;
-  --harmaa1: #e6e7e8;
+  --harmaa6: #d9d9d9;
+  --harmaa1: #ececec;
   --hento: #8e9093;
   --pyoristys: 16px;
   --varjo: 0 10px 30px rgba(0, 0, 0, .45);
@@ -25,7 +21,7 @@ html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; min-height: 100vh; display: flex; flex-direction: column;
   background: var(--tausta); color: var(--teksti);
-  font-family: Archivo, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
   font-size: 16px; line-height: 1.4;
   -webkit-tap-highlight-color: transparent;
 }
@@ -54,10 +50,10 @@ h1, h2 { margin: 0; letter-spacing: -.01em; }
   font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--harmaa6);
   padding: 6px 10px; border: 1px solid var(--viiva); border-radius: 999px;
 }
-.live-piste { width: 8px; height: 8px; border-radius: 50%; background: var(--punainen); box-shadow: 0 0 0 0 rgba(238,41,42,.6); animation: syke 2.4s infinite; }
+.live-piste { width: 8px; height: 8px; border-radius: 50%; background: var(--punainen); box-shadow: 0 0 0 0 rgba(196,32,34,.6); animation: syke 2.4s infinite; }
 .live.katkos .live-piste { background: var(--hento); animation: none; }
 .live.pulssi { animation: valahdus 1.2s ease-out; }
-@keyframes syke { 0% { box-shadow: 0 0 0 0 rgba(238,41,42,.55); } 70% { box-shadow: 0 0 0 8px rgba(238,41,42,0); } 100% { box-shadow: 0 0 0 0 rgba(238,41,42,0); } }
+@keyframes syke { 0% { box-shadow: 0 0 0 0 rgba(196,32,34,.55); } 70% { box-shadow: 0 0 0 8px rgba(196,32,34,0); } 100% { box-shadow: 0 0 0 0 rgba(196,32,34,0); } }
 @keyframes valahdus { 0% { border-color: var(--punainen); color: #fff; } 100% { border-color: var(--viiva); } }
 
 .punaraita { height: 4px; background: linear-gradient(100deg, var(--punainen) 0 38%, transparent 38.2%), #000; }
@@ -99,7 +95,7 @@ h1, h2 { margin: 0; letter-spacing: -.01em; }
 .kortti.taso-2 { background: linear-gradient(160deg, #3a0b0c 0%, var(--kortti) 70%); border-color: var(--punainen); }
 .kortti.taso-2::before { background: var(--punainen); }
 .kortti.uusi { animation: uusi 1.6s ease-out; }
-@keyframes uusi { 0% { box-shadow: 0 0 0 2px var(--punainen), 0 0 24px rgba(238,41,42,.45); } 100% { box-shadow: 0 0 0 0 transparent; } }
+@keyframes uusi { 0% { box-shadow: 0 0 0 2px var(--punainen), 0 0 24px rgba(196,32,34,.45); } 100% { box-shadow: 0 0 0 0 transparent; } }
 .kortti.offline { opacity: .6; }
 
 .kortti-yla { display: flex; align-items: center; gap: 12px; }
@@ -267,3 +263,19 @@ body { background: #ffffff; }
 .alapalkki { border-top-color: #e6e7e8; color: #6b6d70; }
 .alapalkki a:hover { color: #000; }
 @media print { .qr-kortti { box-shadow: none; } }
+
+/* ---------- Brändin mukainen yläpalkki: valkoinen pohja ja FSM-logo ---------- */
+.ylapalkki { background: #fff; border-bottom: 1px solid #ececec; }
+.merkki { gap: 14px; }
+.merkki-logo { height: 34px; width: auto; display: block; flex: none; }
+.merkki-teksti { padding-left: 14px; border-left: 2px solid #d9d9d9; }
+.merkki-otsikko { color: #000; font-weight: 700; font-size: 16px; text-transform: uppercase; letter-spacing: .04em; }
+.merkki-ala { color: #6b6d70; }
+.live { color: #000; border-color: #d9d9d9; background: #fff; }
+.punaraita { height: 4px; background: var(--punainen); }
+@media (max-width: 420px) { .merkki-ala { display: none; } .merkki-logo { height: 28px; } }
+/* Isot numerot lihavoituna (brändiohje: hinnat ja numerot vahvalla leikkauksella) */
+.paa-arvo, .pikku-luku, .arvo-luku, .kayra-nyt { font-weight: 700; letter-spacing: -.01em; }
+.qr-ylaotsikko, .pikku-nimi, .arvo-nimi { font-weight: 700; }
+.merkki-otsikko { white-space: nowrap; font-size: 15px; }
+.kortti.offline { opacity: .72; }

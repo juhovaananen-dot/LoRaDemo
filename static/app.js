@@ -1,7 +1,7 @@
 /* FSM LoRaWAN-demo – etusivun kortit ja anturin historianäkymä */
 'use strict';
 
-const PUNAINEN = '#ee292a';
+const PUNAINEN = '#c42022';
 
 const Kuvakkeet = {
   polut: {
@@ -194,7 +194,7 @@ const AnturiSivu = {
       this.hae(true);
     }));
     if (window.Chart) {
-      Chart.defaults.font.family = 'Archivo, system-ui, sans-serif';
+      Chart.defaults.font.family = 'Arial, Helvetica, sans-serif';
       Chart.defaults.color = '#a7a9ac';
     }
     this.hae(true);
@@ -285,8 +285,8 @@ const AnturiSivu = {
     d.kayrat.forEach((k, i) => {
       const ctx = document.getElementById(`kayra-${i}`).getContext('2d');
       const liuku = ctx.createLinearGradient(0, 0, 0, 220);
-      liuku.addColorStop(0, 'rgba(238,41,42,.35)');
-      liuku.addColorStop(1, 'rgba(238,41,42,0)');
+      liuku.addColorStop(0, 'rgba(196,32,34,.35)');
+      liuku.addColorStop(1, 'rgba(196,32,34,0)');
       this.kaaviot.push(new Chart(ctx, {
         type: 'line',
         data: { datasets: [{
