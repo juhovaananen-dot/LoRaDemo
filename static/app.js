@@ -102,6 +102,7 @@ const Etusivu = {
       const data = await r.json();
       this.kelloero = data.nyt - Date.now() / 1000;
       this.piirra(data.anturit);
+      this.piirraTilasto(data.tilasto);
       document.getElementById('live').classList.remove('katkos');
     } catch (e) {
       document.getElementById('live').classList.add('katkos');
@@ -125,6 +126,31 @@ const Etusivu = {
     this.ensimmainen = false;
     if (uutta) Apu.pulssi();
     this.yhteenveto(anturit);
+  },
+
+  piirraTilasto(t) {
+    if (!t) return;
+    const osio = document.getElementById('palaute');
+    osio.hidden = false;
+    document.getElementById('kavijat').textContent =
+      `Tänään ${t.tanaan} ${t.tanaan === 1 ? 'katsoja' : 'katsojaa'} · yhteensä ${t.kaynnit} ${t.kaynnit === 1 ? 'käynti' : 'käyntiä'}`;
+    document.getElementById('peukut').textContent = t.peukut;
+    const nappi = document.getElementById('peukku');
+    nappi.classList.toggle('painettu', t.oma_peukku);
+    nappi.setAttribute('aria-pressed', t.oma_peukku ? 'true' : 'false');
+    nappi.setAttribute('aria-label', t.oma_peukku ? `Kiitos peukusta! Peukkuja ${t.peukut}` : `Anna peukku. Peukkuja ${t.peukut}`);
+    if (!nappi.dataset.kytketty) {
+      nappi.dataset.kytketty = '1';
+      nappi.addEventListener('click', async () => {
+        if (nappi.classList.contains('painettu')) return;
+        nappi.classList.add('painettu', 'pomppu');
+        try {
+          const r = await fetch('/api/peukku', { method: 'POST' });
+          if (r.ok) this.piirraTilasto(await r.json());
+        } catch (e) { /* yritetään uudelleen seuraavalla päivityksellä */ }
+        setTimeout(() => nappi.classList.remove('pomppu'), 600);
+      });
+    }
   },
 
   yhteenveto(anturit) {

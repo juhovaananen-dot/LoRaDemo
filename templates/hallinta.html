@@ -7,6 +7,18 @@
 </div>
 
 <section class="paneeli">
+  <h2>Katsojat ja peukut</h2>
+  <p class="hento">Tänään {{ tilasto.tanaan }} katsojaa · yhteensä {{ tilasto.kaynnit }} käyntiä · {{ tilasto.peukut }} peukkua</p>
+  {% if paivat %}
+  <table class="tilastotaulu">
+    <tr><th>Päivä</th><th>Katsojia</th><th>Peukkuja</th></tr>
+    {% for r in paivat %}<tr><td>{{ r.paiva[8:10]|int }}.{{ r.paiva[5:7]|int }}.{{ r.paiva[:4] }}</td><td>{{ r.kaynnit }}</td><td>{{ r.peukut }}</td></tr>{% endfor %}
+  </table>
+  {% endif %}
+  <p class="hento pieni-teksti">Sama katsoja lasketaan kerran päivässä. Evästeitä ei käytetä, eikä IP-osoitteita tallenneta.</p>
+</section>
+
+<section class="paneeli">
   <h2>UG63:n lähetysosoite</h2>
   <p class="hento">Gatewayn asetuksiin: <em>Network Server → Applications → Data Transmission: HTTPS → Uplink data</em>. Käytä http-osoitetta: UG63 ei hyväksy palvelimen varmennetta.</p>
   <code class="osoite" id="uplink">{{ uplink_osoite }}</code>

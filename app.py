@@ -6,6 +6,7 @@ Hallintasivulla (salasana) anturit nimetään ja järjestetään.
 
 Paikallinen ajo:  python app.py   ->  http://127.0.0.1:5000
 """
+import hashlib
 import hmac
 import json
 import os
@@ -82,6 +83,16 @@ CREATE TABLE IF NOT EXISTS mittaukset (
     arvot TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_mittaukset ON mittaukset (deveui, ts);
+CREATE TABLE IF NOT EXISTS kaynnit (
+    paiva TEXT NOT NULL,
+    katsoja TEXT NOT NULL,
+    PRIMARY KEY (paiva, katsoja)
+);
+CREATE TABLE IF NOT EXISTS peukut (
+    paiva TEXT NOT NULL,
+    katsoja TEXT NOT NULL,
+    PRIMARY KEY (paiva, katsoja)
+);
 """
 
 
@@ -246,8 +257,57 @@ def siivoa():
 # ---------------------------------------------------------------------------
 
 
+# ---------------------------------------------------------------------------
+# Kävijälaskuri ja peukut
+# Katsoja tunnistetaan vain saman päivän ajan: tunniste lasketaan IP-osoitteesta ja selaimesta
+# päivittäin vaihtuvalla suolalla. Evästeitä ei käytetä, eikä IP-osoitetta tallenneta.
+# ---------------------------------------------------------------------------
+
+
+def tanaan():
+    return time.strftime("%Y-%m-%d", time.localtime())
+
+
+def katsoja_tunniste():
+    ip = (request.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
+          or request.remote_addr or "")
+    selain = request.headers.get("User-Agent", "")[:200]
+    suola = f"{app.config['SECRET_KEY']}|{tanaan()}"
+    return hashlib.sha256(f"{suola}|{ip}|{selain}".encode()).hexdigest()[:20]
+
+
+def kirjaa_kaynti():
+    selain = request.headers.get("User-Agent", "").lower()
+    if any(b in selain for b in ("bot", "spider", "crawl", "curl", "python", "preview")):
+        return
+    db().execute("INSERT OR IGNORE INTO kaynnit (paiva, katsoja) VALUES (?, ?)",
+                 (tanaan(), katsoja_tunniste()))
+    db().commit()
+
+
+def tilasto():
+    paiva = tanaan()
+    yhteys = db()
+    return {
+        "tanaan": yhteys.execute("SELECT COUNT(*) FROM kaynnit WHERE paiva=?", (paiva,)).fetchone()[0],
+        "kaynnit": yhteys.execute("SELECT COUNT(*) FROM kaynnit").fetchone()[0],
+        "peukut": yhteys.execute("SELECT COUNT(*) FROM peukut").fetchone()[0],
+        "oma_peukku": yhteys.execute("SELECT 1 FROM peukut WHERE paiva=? AND katsoja=?",
+                                     (paiva, katsoja_tunniste())).fetchone() is not None,
+    }
+
+
+@app.post("/api/peukku")
+def peukku():
+    db().execute("INSERT OR IGNORE INTO peukut (paiva, katsoja) VALUES (?, ?)",
+                 (tanaan(), katsoja_tunniste()))
+    db().commit()
+    return jsonify(tilasto())
+
+
 @app.get("/")
 def etusivu():
+    kirjaa_kaynti()
     return render_template("index.html")
 
 
@@ -256,6 +316,7 @@ def anturi_sivu(deveui):
     rivi = db().execute("SELECT * FROM laitteet WHERE deveui=?", (deveui.lower(),)).fetchone()
     if rivi is None:
         abort(404)
+    kirjaa_kaynti()
     laite = laite_json(rivi)
     return render_template("anturi.html", laite=laite, kuvaus=anturit.kuvaus(laite["tyyppi"], laite["nimi"]))
 
@@ -265,7 +326,7 @@ def api_anturit():
     nyt = int(time.time())
     rivit = db().execute(
         "SELECT * FROM laitteet WHERE piilotettu=0 ORDER BY jarjestys, nimi").fetchall()
-    return jsonify(nyt=nyt, anturit=[laite_json(r, nyt) for r in rivit])
+    return jsonify(nyt=nyt, anturit=[laite_json(r, nyt) for r in rivit], tilasto=tilasto())
 
 
 @app.get("/api/anturi/<deveui>")
@@ -379,7 +440,12 @@ def hallinta():
                   "raaka": r["viimeisin_raaka"] or "", "malli": r["malli"]})
         laitteet.append(l)
     osoite = ASETUKSET["JULKINEN_OSOITE"] or request.host_url.rstrip("/")
+    paivat = db().execute(
+        "SELECT k.paiva, COUNT(*) AS kaynnit, "
+        "(SELECT COUNT(*) FROM peukut p WHERE p.paiva = k.paiva) AS peukut "
+        "FROM kaynnit k GROUP BY k.paiva ORDER BY k.paiva DESC LIMIT 14").fetchall()
     return render_template("hallinta.html", laitteet=laitteet, mallit=anturit.MALLIT,
+                           tilasto=tilasto(), paivat=paivat,
                            uplink_osoite=f"{osoite.replace('https://', 'http://', 1)}/api/uplink/{ASETUKSET['UPLINK_AVAIN']}")
 
 

@@ -8,6 +8,16 @@
 <section class="kortit" id="kortit">
   <div class="lataus">Haetaan anturien tietoja…</div>
 </section>
+<section class="palaute" id="palaute" hidden>
+  <div class="palaute-teksti">
+    <strong>Mitä pidit demosta?</strong>
+    <span id="kavijat"></span>
+  </div>
+  <button type="button" class="peukku" id="peukku" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3zm0 0 4-7a2.5 2.5 0 0 1 2.4 3.1L12.8 9H19a2 2 0 0 1 2 2.3l-1.2 7.5A2.5 2.5 0 0 1 17.3 21H7"/></svg>
+    <span id="peukut">0</span>
+  </button>
+</section>
 <noscript><p class="tyhja">Sivu tarvitsee JavaScriptin.</p></noscript>
 {% endblock %}
 {% block skriptit %}

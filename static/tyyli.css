@@ -320,3 +320,19 @@ body { background: #ffffff; }
 .kaytto { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; }
 .kaytto li { font-size: 13px; color: var(--harmaa1); background: var(--kortti2); border-radius: 999px; padding: 5px 11px; }
 .esittely .esittely-yhteinen { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--viiva); font-size: 13px; color: var(--hento); }
+
+/* ---------- Kävijät ja peukku ---------- */
+.palaute { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 14px 16px; border-radius: var(--pyoristys); background: #f2f2f2; color: #333; }
+.palaute[hidden] { display: none; }
+.palaute-teksti { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: #6b6d70; }
+.palaute-teksti strong { font-size: 15px; color: #000; }
+.peukku { flex: none; display: inline-flex; align-items: center; gap: 8px; font: inherit; font-weight: 700; font-size: 17px; color: #000; background: #fff; border: 2px solid var(--punainen); border-radius: 999px; padding: 8px 16px 8px 12px; cursor: pointer; transition: background .2s, color .2s; }
+.peukku svg { width: 24px; height: 24px; fill: none; stroke: var(--punainen); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; transition: fill .2s, stroke .2s; }
+.peukku.painettu { background: var(--punainen); color: #fff; cursor: default; }
+.peukku.painettu svg { fill: #fff; stroke: #fff; }
+.peukku.pomppu svg { animation: pomppu .6s ease-out; }
+@keyframes pomppu { 0% { transform: scale(1) rotate(0); } 35% { transform: scale(1.35) rotate(-12deg); } 100% { transform: scale(1) rotate(0); } }
+.tilastotaulu { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+.tilastotaulu th { text-align: left; color: var(--hento); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; padding: 6px 0; border-bottom: 1px solid var(--viiva); }
+.tilastotaulu td { padding: 6px 0; border-bottom: 1px solid var(--viiva); font-variant-numeric: tabular-nums; }
+.pieni-teksti { font-size: 12px; margin-top: 10px; }
