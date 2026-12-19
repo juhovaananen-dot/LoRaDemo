@@ -328,3 +328,81 @@ def arvaa_malli(nimi, aiemmat_kentat=()):
     if any(s in nimi for s in ("ws303", "vuoto", "leak", "vesi")):
         return "ws303"
     return ""
+
+
+# ---------------------------------------------------------------------------
+# Anturien esittelytekstit anturisivulle (tyyppi päätellään anturin lähettämistä kentistä)
+# ---------------------------------------------------------------------------
+
+YHTEINEN_KUVAUS = ("Langaton LoRaWAN-anturi toimii paristolla useita vuosia, eikä se tarvitse sähkö- "
+                   "tai verkkokaapelointia. Viestit kulkevat gatewayn kautta palvelimelle, ja signaali "
+                   "kuuluu rakennuksessa tyypillisesti useiden kerrosten ja seinien läpi.")
+
+KUVAUKSET = {
+    "vuoto": {
+        "malli": "WS303",
+        "otsikko": "Vuotoanturi",
+        "teksti": ("Anturi asetetaan lattialle vesivahingon riskikohtaan. Pohjan kontaktit havaitsevat "
+                   "veden, ja anturi lähettää hälytyksen heti. Normaalitilassa anturi ilmoittaa "
+                   "säännöllisesti olevansa kunnossa, joten myös anturin vikaantuminen huomataan."),
+        "kaytto": ["Astian- ja pyykinpesukoneet", "Lämminvesivaraajat", "Keittiöt ja kylpyhuoneet",
+                   "Tekniset tilat", "Vesivahinkojen ennaltaehkäisy"],
+        "kokeile": "Kosketa anturin pohjan kontakteja märällä sormella tai metalliesineellä. Kortti muuttuu punaiseksi ja näyttää tekstin VUOTO.",
+    },
+    "ovi": {
+        "malli": "WS301",
+        "otsikko": "Ovi- ja ikkunakytkin",
+        "teksti": ("Anturin runko kiinnitetään karmiin ja magneetti oveen tai ikkunaan. Kun ovi avataan, "
+                   "magneetti loittonee ja anturi lähettää tilamuutoksen heti. Anturi ilmoittaa myös, "
+                   "jos se irrotetaan asennuspaikastaan."),
+        "kaytto": ["Ulko-ovien auki jääminen", "Tekniset tilat ja varastot", "Kylmiöt",
+                   "Ikkunat", "Kulunvalvonnan täydentäminen"],
+        "kokeile": "Siirrä magneetti irti anturin rungosta. Tila vaihtuu tekstiin Auki muutamassa sekunnissa.",
+    },
+    "liike": {
+        "malli": "WS203",
+        "otsikko": "Liike- ja läsnäoloanturi",
+        "teksti": ("PIR-anturi havaitsee ihmisen liikkeen lämpösäteilyn perusteella ja ilmoittaa, onko "
+                   "tilassa läsnäoloa. Lisäksi anturi mittaa lämpötilaa ja kosteutta, joten sama laite "
+                   "kertoo sekä tilan käytöstä että olosuhteista."),
+        "kaytto": ["Tilojen käyttöasteen seuranta", "Neuvotteluhuoneet", "Siivouksen ohjaus käytön mukaan",
+                   "Lämmityksen ja ilmanvaihdon ohjaus", "Tyhjien tilojen valvonta"],
+        "kokeile": "Heilauta kättä anturin edessä. Tila vaihtuu tekstiin Liikettä, ja tapahtuma näkyy historiassa.",
+    },
+    "ilma": {
+        "malli": "AM-sarja",
+        "otsikko": "Sisäilma-anturi",
+        "teksti": ("Anturi mittaa lämpötilaa, kosteutta ja hiilidioksidia (CO₂). Hiilidioksidipitoisuus "
+                   "kertoo, riittääkö ilmanvaihto tilan käyttäjämäärään. Tässä demossa yli 1000 ppm "
+                   "näytetään huomiona ja yli 1500 ppm hälytyksenä."),
+        "kaytto": ["Koulut ja päiväkodit", "Toimistot ja neuvottelutilat", "Taloyhtiöiden sisäilmaseuranta",
+                   "Ilmanvaihdon tarpeenmukainen ohjaus", "Sisäilmaongelmien selvitys"],
+        "kokeile": "Hengitä rauhallisesti anturia kohti. CO₂-lukema nousee seuraavassa mittauksessa.",
+    },
+    "lampo": {
+        "malli": "",
+        "otsikko": "Lämpö- ja kosteusanturi",
+        "teksti": ("Anturi mittaa lämpötilaa ja suhteellista kosteutta säännöllisin väliajoin. Historiasta "
+                   "näkee olosuhteiden vaihtelun ja mahdolliset poikkeamat."),
+        "kaytto": ["Asunnot ja toimitilat", "Kellarit ja ullakot", "Varastot", "Rakennustyömaat"],
+        "kokeile": "Pidä anturia hetki kämmenen sisällä. Lämpötila nousee seuraavassa mittauksessa.",
+    },
+    "muu": {
+        "malli": "",
+        "otsikko": "LoRaWAN-anturi",
+        "teksti": "Anturi lähettää mittauksensa langattomasti gatewayn kautta palvelimelle.",
+        "kaytto": [],
+        "kokeile": "",
+    },
+}
+
+
+def kuvaus(tyyppi, nimi=""):
+    """Palauttaa anturin esittelytekstin. Malli luetaan nimestä, jos siinä on mallikoodi (esim. AM103L)."""
+    import re
+    k = dict(KUVAUKSET.get(tyyppi, KUVAUKSET["muu"]))
+    osuma = re.search(r"\b(WS|AM|EM|VS|GS|WT|CT)\d{3}[A-Z]?\b", (nimi or "").upper())
+    if osuma:
+        k["malli"] = osuma.group(0)
+    k["yhteinen"] = YHTEINEN_KUVAUS
+    return k

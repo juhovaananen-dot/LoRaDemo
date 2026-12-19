@@ -180,7 +180,7 @@ const Etusivu = {
             ${akku ? `<span class="akku-tila">${Apu.akkuSvg(akku.luku)}${Apu.esc(akku.arvo)} %</span>` : ''}
             ${a.rssi != null ? Apu.signaaliSvg(a.rssi) : ''}
           </span>
-          <svg class="nuoli" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+          <span class="avaa-teksti">Avaa<svg class="nuoli" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
         </div>
       </div>
       <div class="kortti-rivi">

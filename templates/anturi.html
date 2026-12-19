@@ -17,6 +17,23 @@
   <div class="arvoruudukko" id="arvot"></div>
 </section>
 
+<section class="paneeli esittely">
+  <div class="esittely-otsikko">
+    <h2>Tietoa anturista</h2>
+    {% if kuvaus.malli %}<span class="malli">Milesight {{ kuvaus.malli }}</span>{% endif %}
+  </div>
+  <p class="esittely-tyyppi">{{ kuvaus.otsikko }}</p>
+  <p>{{ kuvaus.teksti }}</p>
+  {% if kuvaus.kokeile %}
+  <div class="kokeile"><strong>Kokeile itse</strong>{{ kuvaus.kokeile }}</div>
+  {% endif %}
+  {% if kuvaus.kaytto %}
+  <p class="esittely-ala">Käyttökohteita</p>
+  <ul class="kaytto">{% for k in kuvaus.kaytto %}<li>{{ k }}</li>{% endfor %}</ul>
+  {% endif %}
+  <p class="esittely-yhteinen">{{ kuvaus.yhteinen }}</p>
+</section>
+
 <nav class="valitsin" id="valitsin" role="tablist" aria-label="Aikaväli">
   <button type="button" data-alue="1h" class="valittu">1 h</button>
   <button type="button" data-alue="6h">6 h</button>

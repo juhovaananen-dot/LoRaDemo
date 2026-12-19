@@ -302,3 +302,21 @@ body { background: #ffffff; }
 .lisa-arvo.taso-1 b, .lisa-arvo.taso-2 b { color: var(--punainen); }
 .lisa-arvot .piste { color: var(--hento); }
 .valitsin { grid-template-columns: repeat(4, 1fr); }
+
+/* ---------- Ohje etusivulla ---------- */
+.ohje { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 12px; padding: 10px 12px; background: #f2f2f2; border-left: 3px solid var(--punainen); border-radius: 10px; font-size: 14px; color: #333; line-height: 1.35; }
+.ohje strong { color: #000; }
+.ohje svg { flex: none; width: 22px; height: 22px; margin-top: 1px; fill: none; stroke: var(--punainen); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.avaa-teksti { display: inline-flex; align-items: center; gap: 0; color: var(--harmaa6); font-weight: 700; font-size: 13px; }
+
+/* ---------- Tietoa anturista ---------- */
+.esittely p { margin: 8px 0 0; font-size: 15px; line-height: 1.5; color: var(--harmaa1); }
+.esittely-otsikko { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.malli { font-size: 12px; font-weight: 700; color: var(--harmaa6); border: 1px solid var(--viiva); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+.esittely .esittely-tyyppi { margin-top: 6px; color: var(--punainen); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; }
+.kokeile { margin: 14px 0 4px; padding: 12px 14px; border-radius: 12px; background: rgba(196, 32, 34, .14); border: 1px solid rgba(196, 32, 34, .55); font-size: 14px; line-height: 1.45; color: #fff; }
+.kokeile strong { display: block; margin-bottom: 2px; color: #fff; text-transform: uppercase; font-size: 12px; letter-spacing: .06em; }
+.esittely .esittely-ala { margin-top: 14px; font-size: 12px; font-weight: 700; color: var(--hento); text-transform: uppercase; letter-spacing: .05em; }
+.kaytto { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; }
+.kaytto li { font-size: 13px; color: var(--harmaa1); background: var(--kortti2); border-radius: 999px; padding: 5px 11px; }
+.esittely .esittely-yhteinen { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--viiva); font-size: 13px; color: var(--hento); }

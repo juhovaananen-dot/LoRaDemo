@@ -256,7 +256,8 @@ def anturi_sivu(deveui):
     rivi = db().execute("SELECT * FROM laitteet WHERE deveui=?", (deveui.lower(),)).fetchone()
     if rivi is None:
         abort(404)
-    return render_template("anturi.html", laite=laite_json(rivi))
+    laite = laite_json(rivi)
+    return render_template("anturi.html", laite=laite, kuvaus=anturit.kuvaus(laite["tyyppi"], laite["nimi"]))
 
 
 @app.get("/api/anturit")
