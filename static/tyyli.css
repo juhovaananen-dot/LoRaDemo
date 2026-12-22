@@ -336,3 +336,14 @@ body { background: #ffffff; }
 .tilastotaulu th { text-align: left; color: var(--hento); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; padding: 6px 0; border-bottom: 1px solid var(--viiva); }
 .tilastotaulu td { padding: 6px 0; border-bottom: 1px solid var(--viiva); font-variant-numeric: tabular-nums; }
 .pieni-teksti { font-size: 12px; margin-top: 10px; }
+
+/* ---------- Laitteisto tauolla ---------- */
+.tauko-ilmoitus { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 12px; padding: 14px 16px; border-radius: var(--pyoristys); background: #000; color: #fff; border-left: 4px solid var(--punainen); }
+.tauko-ilmoitus[hidden] { display: none; }
+.tauko-ilmoitus svg { flex: none; width: 30px; height: 30px; fill: none; stroke: var(--punainen); stroke-width: 1.7; stroke-linejoin: round; }
+.tauko-ilmoitus strong { display: block; font-size: 16px; margin-bottom: 3px; }
+.tauko-ilmoitus span { font-size: 14px; line-height: 1.45; color: var(--harmaa6); }
+.aika.tauolla { color: var(--harmaa6); background: transparent; border: 1px solid var(--viiva); }
+.kortti.tauko { opacity: .85; }
+.kortti.tauko .tilapiste { animation: none; }
+body.laitteisto-tauolla .live-piste { background: var(--hento); animation: none; }

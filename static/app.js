@@ -66,6 +66,17 @@ const Apu = {
     const heikko = pros <= 15 ? ' heikko' : '';
     return `<svg class="akku${heikko}" viewBox="0 0 22 12" aria-hidden="true"><rect x="1" y="1" width="18" height="10" rx="2" class="runko"/><rect x="20" y="4" width="1.5" height="4" rx=".5" class="napa"/><rect x="3" y="3" width="${w}" height="6" rx="1" class="taytto"/></svg>`;
   },
+  tauko(laitteisto) {
+    const el = document.getElementById('tauko');
+    const tauolla = !!(laitteisto && laitteisto.tauolla);
+    document.body.classList.toggle('laitteisto-tauolla', tauolla);
+    if (!el) return tauolla;
+    el.hidden = !tauolla;
+    if (tauolla && laitteisto.viimeisin) {
+      document.getElementById('tauko-aika').textContent = `Viimeisin mittaus ${Apu.kello(laitteisto.viimeisin)}.`;
+    }
+    return tauolla;
+  },
   pulssi() {
     const el = document.getElementById('live');
     if (!el) return;
@@ -101,6 +112,7 @@ const Etusivu = {
       if (!r.ok) throw new Error(r.status);
       const data = await r.json();
       this.kelloero = data.nyt - Date.now() / 1000;
+      this.tauolla = Apu.tauko(data.laitteisto);
       this.piirra(data.anturit);
       this.piirraTilasto(data.tilasto);
       document.getElementById('live').classList.remove('katkos');
@@ -159,7 +171,7 @@ const Etusivu = {
     const viimeisin = Math.min(...anturit.map(a => a.ika_s));
     const osat = [`<span><b>${anturit.length}</b> anturia</span>`];
     if (halyt) osat.push(`<span class="halytys-teksti"><b>${halyt}</b> ${halyt === 1 ? 'hälytys' : 'hälytystä'}</span>`);
-    if (offline) osat.push(`<span><b>${offline}</b> ei yhteyttä</span>`);
+    if (offline && !this.tauolla) osat.push(`<span><b>${offline}</b> ei yhteyttä</span>`);
     const tuorein = Math.max(...anturit.map(a => a.viimeksi));
     osat.push(`<span class="hento" data-ts="${tuorein}" data-etuliite="viimeisin viesti ">viimeisin viesti ${Apu.aikaaSitten(viimeisin)}</span>`);
     document.getElementById('yhteenveto').innerHTML = osat.join('<span class="erotin"></span>');
@@ -170,7 +182,7 @@ const Etusivu = {
     const akku = a.kentat.find(k => k.akku);
     const paa = kentat[0];
     const muut = kentat.slice(1, 4);
-    const luokat = ['kortti', `taso-${a.taso}`, a.yhteys ? '' : 'offline', uusi ? 'uusi' : ''].join(' ');
+    const luokat = ['kortti', `taso-${a.taso}`, this.tauolla ? 'tauko' : (a.yhteys ? '' : 'offline'), uusi ? 'uusi' : ''].join(' ');
 
     let paaHtml = '<div class="paa-arvo hento">Ei mittauksia</div>';
     if (paa) {
@@ -185,9 +197,12 @@ const Etusivu = {
       `<span class="lisa-arvo taso-${k.taso}"><b>${Apu.esc(k.arvo)}</b>${k.yksikko ? ' ' + Apu.esc(k.yksikko) : ''}</span>`
     ).join('<span class="piste">·</span>');
 
-    const aika = a.yhteys
-      ? `<span class="aika" data-ts="${a.viimeksi}">${Apu.aikaaSitten(a.ika_s)}</span>`
-      : `<span class="aika ei-yhteytta">Ei yhteyttä</span>`;
+    // Kun koko laitteisto on tauolla, kortit näyttävät viimeisimmän tiedon ilman "Ei yhteyttä" -varoitusta
+    const aika = this.tauolla
+      ? `<span class="aika tauolla">${Apu.kello(a.viimeksi)}</span>`
+      : a.yhteys
+        ? `<span class="aika" data-ts="${a.viimeksi}">${Apu.aikaaSitten(a.ika_s)}</span>`
+        : `<span class="aika ei-yhteytta">Ei yhteyttä</span>`;
 
     return `
     <a class="${luokat}" href="/anturi/${a.deveui}">
@@ -250,6 +265,7 @@ const AnturiSivu = {
       const d = await r.json();
       if (this.viimeksi && d.laite.viimeksi !== this.viimeksi) Apu.pulssi();
       this.viimeksi = d.laite.viimeksi;
+      this.tauolla = Apu.tauko(d.laitteisto);
       this.piirraNykyiset(d);
       this.piirraKayrat(d, animoi);
       this.piirraAktiivisuus(d, animoi);
@@ -264,8 +280,10 @@ const AnturiSivu = {
   piirraNykyiset(d) {
     const l = d.laite;
     const paa = document.getElementById('anturi-paa');
-    paa.className = `anturi-paa taso-${l.taso}${l.yhteys ? '' : ' offline'}`;
-    document.getElementById('anturi-tila').innerHTML = l.yhteys
+    paa.className = `anturi-paa taso-${l.taso}${l.yhteys || this.tauolla ? '' : ' offline'}`;
+    document.getElementById('anturi-tila').innerHTML = this.tauolla
+      ? `<span class="aika tauolla">Laitteisto tauolla</span><span class="hento">Viimeisin mittaus ${Apu.kello(l.viimeksi)}</span>`
+      : l.yhteys
       ? `<span class="aika">Päivitetty ${Apu.aikaaSitten(l.ika_s)}</span><span class="hento">${Apu.kello(l.viimeksi)}</span>`
       : `<span class="aika ei-yhteytta">Ei yhteyttä</span><span class="hento">Viimeksi ${Apu.kello(l.viimeksi)}</span>`;
     document.getElementById('arvot').innerHTML = l.kentat.map(k => `

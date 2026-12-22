@@ -1,5 +1,12 @@
 {% extends "base.html" %}
 {% block sisalto %}
+<div class="tauko-ilmoitus" id="tauko" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>
+  <div>
+    <strong>Demolaitteisto on liikkeellä</strong>
+    <span>Laitteisto on parhaillaan matkalla tai sammutettuna. Tiedot päivittyvät automaattisesti, kun se on taas käynnissä. <span id="tauko-aika"></span></span>
+  </div>
+</div>
 <section class="yhteenveto" id="yhteenveto" aria-live="polite"></section>
 <div class="ohje">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-1.2a6 6 0 0 1-4.6-2.2L4.6 15.3a1.5 1.5 0 0 1 2.3-1.9L9 15.5"/></svg>

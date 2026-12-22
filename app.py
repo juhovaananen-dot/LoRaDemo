@@ -46,6 +46,8 @@ ASETUKSET = {
     "JULKINEN_OSOITE": os.environ.get("JULKINEN_OSOITE", "").rstrip("/"),
     "SAILYTYS_PAIVAT": int(os.environ.get("SAILYTYS_PAIVAT", "90")),
     "OTSIKKO": os.environ.get("OTSIKKO", "LoRaWAN-demo"),
+    # Jos miltään anturilta ei ole tullut viestiä näin moneen minuuttiin, laitteisto on tauolla
+    "TAUKO_MIN": int(os.environ.get("TAUKO_MIN", "15")),
 }
 
 app = Flask(__name__)
@@ -166,6 +168,15 @@ def laite_json(rivi, nyt=None):
         "kentat": lista,
         "taso": max([f["taso"] for f in lista], default=0),
     }
+
+
+def laitteisto_tila(nyt=None):
+    """Kertoo, onko demolaitteisto tauolla (ei viestejä miltään anturilta) ja milloin viimeksi kuultiin."""
+    nyt = nyt or int(time.time())
+    viimeisin = db().execute("SELECT MAX(viimeksi) FROM laitteet").fetchone()[0]
+    if viimeisin is None:
+        return {"tauolla": False, "viimeisin": None}
+    return {"tauolla": nyt - viimeisin > ASETUKSET["TAUKO_MIN"] * 60, "viimeisin": viimeisin}
 
 
 def kirjautunut(f):
@@ -326,7 +337,8 @@ def api_anturit():
     nyt = int(time.time())
     rivit = db().execute(
         "SELECT * FROM laitteet WHERE piilotettu=0 ORDER BY jarjestys, nimi").fetchall()
-    return jsonify(nyt=nyt, anturit=[laite_json(r, nyt) for r in rivit], tilasto=tilasto())
+    return jsonify(nyt=nyt, anturit=[laite_json(r, nyt) for r in rivit], tilasto=tilasto(),
+                   laitteisto=laitteisto_tila(nyt))
 
 
 @app.get("/api/anturi/<deveui>")
@@ -377,7 +389,8 @@ def api_anturi(deveui):
         aktiivisuus = {"lokero": lokero, "ajat": [t["ts"] for t in liike]}
 
     return jsonify(
-        laite=laite_json(rivi, nyt), alue=alue, alku=alku, nyt=nyt, kayrat=kayrat,
+        laite=laite_json(rivi, nyt), laitteisto=laitteisto_tila(nyt),
+        alue=alue, alku=alku, nyt=nyt, kayrat=kayrat,
         tapahtumat=list(reversed(tapahtumat))[:150], aktiivisuus=aktiivisuus,
         mittauksia=len(rivit))
 
